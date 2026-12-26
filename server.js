@@ -1,5 +1,4 @@
 let convert = require("xml-js");
-let axios = require("axios");
 let http = require("http");
 let fs = require("fs");
 let path = require("path");
@@ -84,16 +83,13 @@ function getText(node) {
 
 async function fetchXml(url) {
   try {
-    const response = await axios.get(url, {
-      timeout: HTTP_TIMEOUT_MS,
-      validateStatus: () => true,
-      responseType: "text",
-      transformResponse: [(data) => data],
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
     });
-    if (response.status !== 200 || typeof response.data !== "string") {
+    if (response.status !== 200) {
       return null;
     }
-    return response.data;
+    return await response.text();
   } catch (error) {
     return null;
   }
