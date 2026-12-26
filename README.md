@@ -23,4 +23,6 @@ Deploy to Google App Engine with:
 gcloud app deploy
 ```
 
-![Site screenshot](images/unknown.png)
+![Site screenshot](images/site-preview.png)
+
+[Live site: https://steam-ass.com](https://steam-ass.com)
