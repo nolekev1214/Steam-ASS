@@ -183,6 +183,19 @@ tbody tr:hover {
   cursor: pointer;
 }
 
+.row-link {
+  display: block;
+  position: static;
+  color: inherit;
+  text-decoration: none;
+}
+
+.row-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+
 .column1 {
   width: 260px;
   padding-left: 20px;
