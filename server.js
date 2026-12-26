@@ -70,11 +70,8 @@ async function extractAchievementInfo(input) {
       const profile = convert.xml2js(profileResult.value.data);
       const elements = profile.elements[0].elements || [];
       const avatarNode = elements.find((el) => el.name === "avatarMedium");
-      const avatarFallback = elements.find((el) => el.name === "avatarIcon");
-      const avatarFull = elements.find((el) => el.name === "avatarFull");
-      const node = avatarNode || avatarFallback || avatarFull;
-      if (node && node.elements && node.elements[0]) {
-        out.avatar = node.elements[0].cdata || node.elements[0].text || "";
+      if (avatarNode && avatarNode.elements && avatarNode.elements[0]) {
+        out.avatar = avatarNode.elements[0].cdata || avatarNode.elements[0].text || "";
       }
     } catch (error) {
       console.log(`Failed to find profile avatar for user ${input.username}`);
