@@ -44,9 +44,13 @@ if (process.env.PORT) {
 server.listen(port);
 
 async function extractAchievementInfo(input) {
-  let response = await axios.get(
-    `https://steamcommunity.com/profiles/${input.steamID}/stats/${input.gameID}/?xml=1`,
-  );
+  const profileUrl = `https://steamcommunity.com/profiles/${input.steamID}/?xml=1`;
+  const statsUrl = `https://steamcommunity.com/profiles/${input.steamID}/stats/${input.gameID}/?xml=1`;
+  const [profileResult, statsResult] = await Promise.allSettled([
+    axios.get(profileUrl),
+    axios.get(statsUrl),
+  ]);
+
   let out = {
     complete: 0,
     iconComplete: "",
@@ -56,25 +60,37 @@ async function extractAchievementInfo(input) {
     gameIcon: "",
     gameName: "",
     username: input.username,
-    avatar: input.avatar,
+    avatar: "",
     steamID: input.steamID,
     gameID: input.gameID,
   };
 
-  if (response.status === 200) {
+  if (profileResult.status === "fulfilled" && profileResult.value.status === 200) {
     try {
-      const xml = response.data;
+      const profile = convert.xml2js(profileResult.value.data);
+      const elements = profile.elements[0].elements || [];
+      const avatarNode = elements.find((el) => el.name === "avatarMedium");
+      if (avatarNode && avatarNode.elements && avatarNode.elements[0]) {
+        out.avatar = avatarNode.elements[0].cdata || avatarNode.elements[0].text || "";
+      }
+    } catch (error) {
+      console.log(`Failed to find profile avatar for user ${input.username}`);
+      console.error(error);
+    }
+  } else {
+    console.log(`Failed to fetch profile for user ${input.username}`);
+  }
+
+  if (statsResult.status === "fulfilled" && statsResult.value.status === 200) {
+    try {
+      const xml = statsResult.value.data;
       let steamProfile = convert.xml2js(xml);
       let achievements = steamProfile.elements[0].elements[5].elements;
 
       achievements.forEach((achievement) => {
-        //console.log(achievement.elements[2].elements[0].cdata);
-        //console.log(achievement.elements[2].elements[0].cdata == input.achievementName);
         if (
           achievement.elements[2].elements[0].cdata == input.achievementName
         ) {
-          //console.log(input.steamID);
-          //console.log("Acheivement found");
           out.complete = achievement.attributes.closed;
           out.iconComplete = achievement.elements[0].elements[0].cdata;
           out.iconIncomplete = achievement.elements[1].elements[0].cdata;
