@@ -2,12 +2,35 @@ let convert = require("xml-js");
 let axios = require("axios");
 let http = require("http");
 let fs = require("fs");
+let path = require("path");
 let nunjucks = require("nunjucks");
 let members = require("./members.json");
 
+const ROOT = path.resolve(__dirname);
+const STATIC_PREFIXES = ["/css/", "/vendor/", "/fonts/", "/images/", "/static/"];
+const CONTENT_TYPES = {
+  ".css": "text/css; charset=utf-8",
+  ".js": "application/javascript; charset=utf-8",
+  ".png": "image/png",
+  ".ico": "image/x-icon",
+  ".html": "text/html; charset=utf-8",
+  ".ttf": "font/ttf",
+  ".otf": "font/otf",
+  ".woff": "font/woff",
+  ".woff2": "font/woff2",
+  ".map": "application/json; charset=utf-8",
+};
+const HTTP_TIMEOUT_MS = 10000;
+
 let server = http.createServer(function (req, res) {
-  if (req.url == "/") {
-    res.writeHead(200, { "Content-Type": "text/html" });
+  const requestPath = decodeRequestPath(req.url);
+  if (requestPath === null) {
+    sendNotFound(res, req.url);
+    return;
+  }
+
+  if (requestPath === "/") {
+    res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
 
     let promiseTable = [];
     members.forEach(function (member) {
@@ -21,18 +44,32 @@ let server = http.createServer(function (req, res) {
         res.write(out);
         res.end();
       })
-      .catch((error) => console.log(error.message));
-  } else {
-    fs.readFile(__dirname + req.url, function (err, data) {
-      if (err) {
-        res.writeHead(404);
-        res.end(`Invalid Request to ${req.url}`);
-      } else {
-        res.writeHead(200);
-        res.end(data);
-      }
-    });
+      .catch((error) => {
+        console.log(error.message);
+        if (!res.headersSent) {
+          res.writeHead(500, { "Content-Type": "text/plain; charset=utf-8" });
+        }
+        res.end("Internal Server Error");
+      });
+    return;
   }
+
+  const filePath = resolveStaticPath(requestPath);
+  if (!filePath) {
+    sendNotFound(res, req.url);
+    return;
+  }
+
+  fs.readFile(filePath, function (err, data) {
+    if (err) {
+      sendNotFound(res, req.url);
+      return;
+    }
+    const ext = path.extname(filePath).toLowerCase();
+    const contentType = CONTENT_TYPES[ext] || "application/octet-stream";
+    res.writeHead(200, { "Content-Type": contentType });
+    res.end(data);
+  });
 });
 
 let port = 0;
@@ -43,12 +80,72 @@ if (process.env.PORT) {
 }
 server.listen(port);
 
+function decodeRequestPath(urlValue) {
+  const rawPath = String(urlValue || "/").split("?")[0];
+  try {
+    return decodeURIComponent(rawPath);
+  } catch (error) {
+    return null;
+  }
+}
+
+function resolveStaticPath(requestPath) {
+  const isAllowed =
+    requestPath === "/favicon.ico" ||
+    STATIC_PREFIXES.some((prefix) => requestPath.startsWith(prefix));
+  if (!isAllowed) return null;
+
+  const resolved = path.resolve(ROOT, "." + requestPath);
+  const rootPrefix = ROOT.endsWith(path.sep) ? ROOT : ROOT + path.sep;
+  if (resolved !== ROOT && !resolved.startsWith(rootPrefix)) return null;
+  if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) return null;
+  return resolved;
+}
+
+function sendNotFound(res, urlValue) {
+  res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+  res.end(`Invalid Request to ${urlValue}`);
+}
+
+function getChildren(node) {
+  return (node && Array.isArray(node.elements) && node.elements) || [];
+}
+
+function findChild(node, name) {
+  return getChildren(node).find((el) => el && el.name === name);
+}
+
+function getText(node) {
+  const first = getChildren(node)[0];
+  if (!first) return "";
+  if (typeof first.cdata === "string") return first.cdata;
+  if (typeof first.text === "string") return first.text;
+  return "";
+}
+
+async function fetchXml(url) {
+  try {
+    const response = await axios.get(url, {
+      timeout: HTTP_TIMEOUT_MS,
+      validateStatus: () => true,
+      responseType: "text",
+      transformResponse: [(data) => data],
+    });
+    if (response.status !== 200 || typeof response.data !== "string") {
+      return null;
+    }
+    return response.data;
+  } catch (error) {
+    return null;
+  }
+}
+
 async function extractAchievementInfo(input) {
   const profileUrl = `https://steamcommunity.com/profiles/${input.steamID}/?xml=1`;
   const statsUrl = `https://steamcommunity.com/profiles/${input.steamID}/stats/${input.gameID}/?xml=1`;
-  const [profileResult, statsResult] = await Promise.allSettled([
-    axios.get(profileUrl),
-    axios.get(statsUrl),
+  const [profileXml, statsXml] = await Promise.all([
+    fetchXml(profileUrl),
+    fetchXml(statsUrl),
   ]);
 
   let out = {
@@ -65,14 +162,13 @@ async function extractAchievementInfo(input) {
     gameID: input.gameID,
   };
 
-  if (profileResult.status === "fulfilled" && profileResult.value.status === 200) {
+  if (profileXml) {
     try {
-      const profile = convert.xml2js(profileResult.value.data);
-      const elements = profile.elements[0].elements || [];
-      const avatarNode = elements.find((el) => el.name === "avatarMedium");
-      if (avatarNode && avatarNode.elements && avatarNode.elements[0]) {
-        out.avatar = avatarNode.elements[0].cdata || avatarNode.elements[0].text || "";
-      }
+      const profile = convert.xml2js(profileXml);
+      const profileRoot =
+        findChild(profile, "profile") || getChildren(profile)[0];
+      const avatar = getText(findChild(profileRoot, "avatarMedium"));
+      if (avatar) out.avatar = avatar;
     } catch (error) {
       console.log(`Failed to find profile avatar for user ${input.username}`);
       console.error(error);
@@ -81,34 +177,38 @@ async function extractAchievementInfo(input) {
     console.log(`Failed to fetch profile for user ${input.username}`);
   }
 
-  if (statsResult.status === "fulfilled" && statsResult.value.status === 200) {
+  if (statsXml) {
     try {
-      const xml = statsResult.value.data;
-      let steamProfile = convert.xml2js(xml);
-      let achievements = steamProfile.elements[0].elements[5].elements;
+      const steamProfile = convert.xml2js(statsXml);
+      const statsRoot =
+        findChild(steamProfile, "playerstats") || getChildren(steamProfile)[0];
+      const achievementsNode = findChild(statsRoot, "achievements");
+      const gameNode = findChild(statsRoot, "game");
+      const achievements = getChildren(achievementsNode).filter(
+        (el) => el && el.name === "achievement"
+      );
 
       achievements.forEach((achievement) => {
-        if (
-          achievement.elements[2].elements[0].cdata == input.achievementName
-        ) {
-          out.complete = achievement.attributes.closed;
-          out.iconComplete = achievement.elements[0].elements[0].cdata;
-          out.iconIncomplete = achievement.elements[1].elements[0].cdata;
-          out.description = achievement.elements[4].elements[0].cdata;
+        const achievementName = getText(findChild(achievement, "name"));
+        if (achievementName === input.achievementName) {
+          out.complete = achievement.attributes && achievement.attributes.closed;
+          out.iconComplete = getText(findChild(achievement, "iconClosed"));
+          out.iconIncomplete = getText(findChild(achievement, "iconOpen"));
+          out.description = getText(findChild(achievement, "description"));
           out.gameIcon =
-            steamProfile.elements[0].elements[2].elements[4].elements[0].cdata;
-          out.gameName =
-            steamProfile.elements[0].elements[2].elements[1].elements[0].cdata;
+            getText(findChild(gameNode, "gameIcon")) ||
+            getText(findChild(gameNode, "gameLogo"));
+          out.gameName = getText(findChild(gameNode, "gameName"));
         }
       });
     } catch (error) {
       console.log(`Failed to find achievement for user ${input.username}`);
       console.error(error);
     }
-    if (out.complete == 0) out.complete = false;
-    if (out.complete == 1) out.complete = true;
+    out.complete = out.complete == 1 ? true : false;
   } else {
     out.description = "Failed to access steam";
   }
+
   return out;
 }
