@@ -196,8 +196,8 @@ async function extractAchievementInfo(input) {
           out.iconIncomplete = getText(findChild(achievement, "iconOpen"));
           out.description = getText(findChild(achievement, "description"));
           out.gameIcon =
-            getText(findChild(gameNode, "gameIcon")) ||
-            getText(findChild(gameNode, "gameLogo"));
+            getText(findChild(gameNode, "gameLogo")) ||
+            getText(findChild(gameNode, "gameIcon"));
           out.gameName = getText(findChild(gameNode, "gameName"));
         }
       });
