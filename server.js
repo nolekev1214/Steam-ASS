@@ -165,11 +165,20 @@ function parseAchievementStats(statsXml, input) {
   return out;
 }
 
+function hasIncompleteUserData(userData) {
+  return !userData.avatar || !userData.gameIcon || !userData.gameName || !userData.description;
+}
+
 async function extractAchievementInfo(input) {
   const [profileXml, statsXml] = await Promise.all([
     fetchSteamProfile(input.steamID),
     fetchSteamStats(input.steamID, input.gameID),
   ]);
+
+  if (!profileXml || !statsXml) {
+    console.log(`Failed to collect data for user ${input.username}`);
+    return null;
+  }
 
   const out = {
     complete: 0,
@@ -185,18 +194,15 @@ async function extractAchievementInfo(input) {
     gameID: input.gameID,
   };
 
-  if (!profileXml) {
-    console.log(`Failed to fetch profile for user ${input.username}`);
+  const stats = parseAchievementStats(statsXml, input);
+  Object.assign(out, stats);
+
+  if (hasIncompleteUserData(out)) {
+    console.log(`Incomplete data for user ${input.username}`);
+    return null;
   }
 
-  const stats = parseAchievementStats(statsXml, input);
-  return Object.assign(out, stats);
-}
-
-function renderPage(entries) {
-  return nunjucks.render("templates/main.njk", {
-    gamers: entries.filter((item) => item.gameIcon !== ""),
-  });
+  return out;
 }
 
 function handleRequest(req, res) {
@@ -208,7 +214,8 @@ function handleRequest(req, res) {
 
   if (requestPath === "/") {
     Promise.all(members.map((member) => extractAchievementInfo(member)))
-      .then((entries) => renderPage(entries))
+      .then((entries) => entries.filter((item) => item !== null))
+      .then((gamers) => nunjucks.render("templates/main.njk", { gamers }))
       .then((out) => {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
         res.end(out);
