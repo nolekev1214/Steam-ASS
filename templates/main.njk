@@ -26,51 +26,39 @@
 						</thead>
 						<tbody>
                             {% for gamer in gamers %}
-                            {% if gamer.complete %}
-                            <tr class="complete" onClick="document.location.href='https://steamcommunity.com/profiles/{{gamer.steamID}}/stats/{{gamer.gameID}}'">
+                            {% set rowClass = "complete" if gamer.complete else "" %}
+                            {% set achievementIcon = gamer.iconComplete if gamer.complete else gamer.iconIncomplete %}
+                            {% set statsUrl = "https://steamcommunity.com/profiles/" ~ gamer.steamID ~ "/stats/" ~ gamer.gameID %}
+                            <tr class="{{ rowClass }}">
                                 <td class="column1">
-                                    <br>
-                                    <img src="{{gamer.avatar}}" alt="" />
-                                    <br> {{gamer.username}} <br><br>
+                                    <a class="row-link" href="{{ statsUrl }}">
+                                        <br>
+                                        <img src="{{ gamer.avatar }}" alt="{{ gamer.username }} avatar" />
+                                        <br> {{ gamer.username }} <br><br>
+                                    </a>
                                 </td>
                                 <td class="column2">
-                                    <br>
-                                    <img src="{{gamer.gameIcon}}" />
-                                    <br> {{gamer.gameName}} <br><br>
+                                    <a class="row-link" href="{{ statsUrl }}">
+                                        <br>
+                                        <img src="{{ gamer.gameIcon }}" alt="{{ gamer.gameName }} icon" />
+                                        <br> {{ gamer.gameName }} <br><br>
+                                    </a>
                                 </td>
                                 <td class="column3">
-                                    <br>
-                                    <img src="{{gamer.iconComplete}}" width="64" />
-                                    <br><br>
+                                    <a class="row-link" href="{{ statsUrl }}">
+                                        <br>
+                                        <img src="{{ achievementIcon }}" width="64" alt="{{ gamer.name }} achievement icon" />
+                                        <br><br>
+                                    </a>
                                 </td>
                                 <td class="column4">
-                                    <b>{{gamer.name}}</b><br>
-                                    {{gamer.description}}
+                                    <a class="row-link" href="{{ statsUrl }}">
+                                        <b>{{ gamer.name }}</b><br>
+                                        {{ gamer.description }}
+                                    </a>
                                 </td>
-                            {% else %}
-                            <tr onClick="document.location.href='https://steamcommunity.com/profiles/{{gamer.steamID}}/stats/{{gamer.gameID}}'">
-                                <td class="column1">
-                                    <br>
-                                    <img src="{{gamer.avatar}}" alt="" />
-                                    <br> {{gamer.username}} <br><br>
-                                </td>
-                                <td class="column2">
-                                    <br>
-                                    <img src="{{gamer.gameIcon}}" />
-                                    <br> {{gamer.gameName}} <br><br>
-                                </td>
-                                <td class="column3">
-                                    <br>
-                                    <img src="{{gamer.iconIncomplete}}" width="64" />
-                                    <br><br>
-                                </td>
-                                <td class="column4">
-                                    <b>{{gamer.name}}</b><br>
-                                    {{gamer.description}}
-                                </td>
-                            {% endif %}
-                            {% endfor %}
                             </tr>
+                            {% endfor %}
                         </tbody>
                     </table>
                 </div>
