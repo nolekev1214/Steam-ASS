@@ -4,7 +4,8 @@ let http = require("http");
 let fs = require("fs");
 let path = require("path");
 let nunjucks = require("nunjucks");
-let members = require("./members.json");
+let { loadMembers } = require("./members.js");
+let members = loadMembers(path.join(__dirname, "members.csv"));
 
 const ROOT = path.resolve(__dirname);
 const STATIC_PREFIXES = ["/css/", "/vendor/", "/fonts/", "/images/", "/static/"];
