@@ -259,3 +259,18 @@ table tbody tr td:nth-child(2){
 }
 
 }
+
+#year-select select,
+#year-select option {
+  font-family: OpenSans-Regular;
+  font-size: 15px;
+  color: #ffffff;
+  background-color: #2F343F;
+  border: 1px solid #080C11;
+}
+
+#year-select select:hover,
+#year-select select:focus {
+  background-color: #111923;
+  outline: none;
+}
