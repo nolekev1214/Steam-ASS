@@ -7,7 +7,7 @@ let { loadMembers } = require("./members.js");
 
 const ROOT = path.resolve(__dirname, "..");
 nunjucks.configure(ROOT);
-let members = loadMembers(path.join(ROOT, "members.csv"));
+let members = loadMembers(path.join(__dirname, "members.csv"));
 
 const STATIC_PREFIXES = ["/css/", "/vendor/", "/fonts/", "/images/", "/static/"];
 const CONTENT_TYPES = {
@@ -44,7 +44,8 @@ function resolveStaticPath(requestPath) {
     STATIC_PREFIXES.some((prefix) => requestPath.startsWith(prefix));
   if (!isAllowed) return null;
 
-  const resolved = path.resolve(ROOT, "." + requestPath);
+  const relativePath = requestPath === "/favicon.ico" ? "/static/favicon.ico" : requestPath;
+  const resolved = path.resolve(ROOT, "." + relativePath);
   const rootPrefix = ROOT.endsWith(path.sep) ? ROOT : ROOT + path.sep;
   if (resolved !== ROOT && !resolved.startsWith(rootPrefix)) return null;
   if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) return null;
@@ -214,7 +215,7 @@ function handleRequest(req, res) {
   if (requestPath === "/") {
     Promise.all(members.map((member) => extractAchievementInfo(member)))
       .then((entries) => entries.filter((item) => item !== null))
-      .then((gamers) => nunjucks.render("templates/main.njk", { gamers }))
+      .then((gamers) => nunjucks.render("src/main.njk", { gamers }))
       .then((out) => {
         res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
         res.end(out);
