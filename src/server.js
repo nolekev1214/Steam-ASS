@@ -4,9 +4,11 @@ let fs = require("fs");
 let path = require("path");
 let nunjucks = require("nunjucks");
 let { loadMembers } = require("./members.js");
-let members = loadMembers(path.join(__dirname, "members.csv"));
 
-const ROOT = path.resolve(__dirname);
+const ROOT = path.resolve(__dirname, "..");
+nunjucks.configure(ROOT);
+let members = loadMembers(path.join(ROOT, "members.csv"));
+
 const STATIC_PREFIXES = ["/css/", "/vendor/", "/fonts/", "/images/", "/static/"];
 const CONTENT_TYPES = {
   ".css": "text/css; charset=utf-8",
