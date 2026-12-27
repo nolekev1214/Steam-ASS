@@ -3,12 +3,12 @@
   "version": "1.0.0",
   "private": true,
   "description": "Steam achievement secret santa web app.",
-  "main": "server.js",
+  "main": "src/server.js",
   "engines": {
     "node": ">=18"
   },
   "scripts": {
-    "start": "node server.js",
+    "start": "node src/server.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
   "dependencies": {
